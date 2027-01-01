@@ -8,34 +8,52 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Path
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 
 class SwipeAccessibilityService : AccessibilityService() {
     companion object {
-        const val ACTION_SWIPE_ONCE = "com.example.swipeassistant.SWIPE_ONCE"
+        const val ACTION_START_AUTO = "com.example.swipeassistant.START_AUTO"
+        const val ACTION_STOP_AUTO = "com.example.swipeassistant.STOP_AUTO"
         private const val TINDER_PACKAGE = "com.tinder"
         private const val INTERNAL_PERMISSION =
             "com.example.swipeassistant.permission.INTERNAL_BROADCAST"
+        private const val SWIPE_INTERVAL_MS = 6000L
     }
 
+    private val handler = Handler(Looper.getMainLooper())
     private val requestLock = Any()
-    private var swipePending = false
+    private var autoSwipeRequested = false
+    private var tinderIsForeground = false
     private var receiverRegistered = false
+
+    private val swipeLoop = object : Runnable {
+        override fun run() {
+            if (!autoSwipeRequested || !tinderIsForeground) return
+            performSingleRightSwipe()
+            handler.postDelayed(this, SWIPE_INTERVAL_MS)
+        }
+    }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == ACTION_SWIPE_ONCE) {
-                synchronized(requestLock) {
-                    // A boolean queue intentionally coalesces rapid taps into one gesture.
-                    swipePending = true
+            when (intent?.action) {
+                ACTION_START_AUTO -> {
+                    autoSwipeRequested = true
+                    if (tinderIsForeground) scheduleLoopNow()
                 }
+                ACTION_STOP_AUTO -> stopAutomaticSwiping()
             }
         }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        val filter = IntentFilter(ACTION_SWIPE_ONCE)
+        val filter = IntentFilter().apply {
+            addAction(ACTION_START_AUTO)
+            addAction(ACTION_STOP_AUTO)
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
@@ -46,17 +64,24 @@ class SwipeAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        if (event.packageName?.toString() != TINDER_PACKAGE) return
+        val isTinder = event.packageName?.toString() == TINDER_PACKAGE
+        tinderIsForeground = isTinder
 
-        val shouldSwipe = synchronized(requestLock) {
-            if (swipePending) {
-                swipePending = false
-                true
-            } else {
-                false
-            }
+        if (!isTinder) {
+            handler.removeCallbacks(swipeLoop)
+            return
         }
-        if (shouldSwipe) performSingleRightSwipe()
+        if (autoSwipeRequested) scheduleLoopNow()
+    }
+
+    private fun scheduleLoopNow() {
+        handler.removeCallbacks(swipeLoop)
+        handler.postDelayed(swipeLoop, 1500L)
+    }
+
+    private fun stopAutomaticSwiping() {
+        autoSwipeRequested = false
+        handler.removeCallbacks(swipeLoop)
     }
 
     private fun performSingleRightSwipe() {
@@ -68,20 +93,19 @@ class SwipeAccessibilityService : AccessibilityService() {
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 350))
             .build()
-
         dispatchGesture(gesture, null, null)
     }
 
     override fun onInterrupt() {
-        synchronized(requestLock) { swipePending = false }
+        stopAutomaticSwiping()
     }
 
     override fun onDestroy() {
+        stopAutomaticSwiping()
         if (receiverRegistered) {
             try { unregisterReceiver(receiver) } catch (_: IllegalArgumentException) { }
             receiverRegistered = false
         }
-        synchronized(requestLock) { swipePending = false }
         super.onDestroy()
     }
 }
