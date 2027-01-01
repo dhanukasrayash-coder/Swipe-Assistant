@@ -49,6 +49,17 @@ jobs:
             sed -n '1,300p' "$FILE"
           done < <(find "$PROJECT_DIR" -type f \( -name '*.kt' -o -name '*.java' \) | sort)
 
+      - name: Audit Android configuration and permissions
+        run: |
+          echo "=== PROJECT FILE INVENTORY ==="
+          find "$PROJECT_DIR" -type f | sort
+          while IFS= read -r FILE; do
+            echo "=== CONFIG: $FILE ==="
+            sed -n '1,260p' "$FILE"
+          done < <(find "$PROJECT_DIR" -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'gradle.properties' -o -name 'AndroidManifest.xml' -o -name '*.xml' \) | sort)
+          echo "=== RISKY API / NETWORK STRING SCAN ==="
+          grep -RniE 'INTERNET|READ_CONTACTS|READ_SMS|RECEIVE_SMS|ACCESS_FINE_LOCATION|AccessibilityNodeInfo|rootInActiveWindow|canRetrieveWindowContent|HttpURLConnection|OkHttp|Retrofit|WebView|DexClassLoader|Runtime\.getRuntime|ProcessBuilder|addJavascriptInterface|dispatchGesture|registerReceiver|startService|WorkManager|AlarmManager' "$PROJECT_DIR" --include='*.kt' --include='*.java' --include='*.xml' --include='*.gradle' --include='*.kts' || true
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
