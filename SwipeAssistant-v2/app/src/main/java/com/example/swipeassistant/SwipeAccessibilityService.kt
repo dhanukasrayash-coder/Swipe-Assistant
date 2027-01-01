@@ -10,7 +10,7 @@ import android.graphics.Path
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.view.accessibility.AccessibilityEvent
+import view.accessibility.AccessibilityEvent
 
 class SwipeAccessibilityService : AccessibilityService() {
     companion object {
@@ -105,18 +105,17 @@ class SwipeAccessibilityService : AccessibilityService() {
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 350))
             .build()
-        val dispatched = dispatchGesture(gesture, object : GestureResultCallback() {
+        dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
-                recordSwipeAttempt()
+                recordCompletedSwipe()
             }
         }, null)
-        if (!dispatched) recordSwipeAttempt()
     }
 
-    private fun recordSwipeAttempt() {
+    private fun recordCompletedSwipe() {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val old = prefs.getString(KEY_HISTORY, "") ?: ""
-        val lines = old.lines().filter { it.isNotBlank() }.takeLast(4999)
+        val lines = old.lines().filter { it.isNotBlank() }
         prefs.edit().putString(KEY_HISTORY, (lines + System.currentTimeMillis().toString()).joinToString("\n")).apply()
     }
 
