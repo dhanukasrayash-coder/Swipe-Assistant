@@ -24,13 +24,13 @@ class MainActivity : Activity() {
         }
 
         layout.addView(TextView(this).apply {
-            text = "Swipe Assistant 2.1"
+            text = "Swipe Assistant 3.0"
             textSize = 26f
             gravity = Gravity.CENTER
         })
 
         layout.addView(TextView(this).apply {
-            text = "Tap once to open Tinder and request exactly one right-swipe. No automatic or repeated swiping."
+            text = "Start automatic right-swiping in Tinder. Swiping pauses when Tinder is not in the foreground. Return here and tap STOP to end it."
             textSize = 16f
             gravity = Gravity.CENTER
             setPadding(0, 24, 0, 24)
@@ -44,12 +44,17 @@ class MainActivity : Activity() {
         })
 
         layout.addView(Button(this).apply {
-            text = "Open Tinder & Swipe Right Once"
-            setOnClickListener { requestOneSwipe() }
+            text = "START AUTO SWIPE"
+            setOnClickListener { startAutomaticSwiping() }
+        })
+
+        layout.addView(Button(this).apply {
+            text = "STOP AUTO SWIPE"
+            setOnClickListener { stopAutomaticSwiping() }
         })
 
         layout.addView(TextView(this).apply {
-            text = "Only use this when you personally choose to like the currently visible profile."
+            text = "Swipe interval: approximately 6 seconds. Only starts after Tinder opens. Stop by returning to this app and tapping STOP, or by leaving Tinder."
             textSize = 13f
             gravity = Gravity.CENTER
             setPadding(0, 24, 0, 0)
@@ -58,29 +63,32 @@ class MainActivity : Activity() {
         setContentView(layout)
     }
 
-    private fun requestOneSwipe() {
+    private fun startAutomaticSwiping() {
+        if (!isOurAccessibilityServiceEnabled()) {
+            Toast.makeText(this, "Enable Swipe Assistant in Android Accessibility settings first.", Toast.LENGTH_LONG).show()
+            return
+        }
         val launchIntent = packageManager.getLaunchIntentForPackage(TINDER_PACKAGE)
         if (launchIntent == null) {
             Toast.makeText(this, "Tinder is not installed.", Toast.LENGTH_LONG).show()
             return
         }
 
-        if (!isOurAccessibilityServiceEnabled()) {
-            Toast.makeText(this, "Enable Swipe Assistant in Android Accessibility settings first.", Toast.LENGTH_LONG).show()
-            return
-        }
-
         sendBroadcast(
-            Intent(SwipeAccessibilityService.ACTION_SWIPE_ONCE)
-                .setPackage(packageName)
+            Intent(SwipeAccessibilityService.ACTION_START_AUTO).setPackage(packageName)
         )
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        // Give the accessibility service time to receive the private one-shot request
-        // before Tinder's foreground window event arrives.
         Handler(Looper.getMainLooper()).postDelayed({
             startActivity(launchIntent)
         }, 300)
-        Toast.makeText(this, "One swipe requested. Tinder will open first.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Automatic swiping started. Return here and tap STOP to end.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun stopAutomaticSwiping() {
+        sendBroadcast(
+            Intent(SwipeAccessibilityService.ACTION_STOP_AUTO).setPackage(packageName)
+        )
+        Toast.makeText(this, "Automatic swiping stopped.", Toast.LENGTH_SHORT).show()
     }
 
     private fun isOurAccessibilityServiceEnabled(): Boolean {
