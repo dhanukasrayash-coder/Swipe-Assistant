@@ -1,0 +1,3 @@
+<resources>
+    <string name="accessibility_description">Performs one user-requested swipe after Tinder is opened. Does not read screen content.</string>
+</resources>
