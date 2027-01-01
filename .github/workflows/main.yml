@@ -26,15 +26,20 @@ jobs:
 
       - name: Find and extract Android project
         run: |
-          ZIP=$(find . -maxdepth 2 -iname '*.zip' | head -n 1)
-          if [ -z "$ZIP" ]; then
-            echo "Android source ZIP not found"
-            exit 1
+          mkdir -p extracted
+          if [ -f "SwipeAssistant-v2/settings.gradle" ]; then
+            cp -a SwipeAssistant-v2 extracted/
+            PROJECT="extracted/SwipeAssistant-v2"
+          else
+            ZIP=$(find . -maxdepth 2 -iname '*.zip' | head -n 1)
+            if [ -z "$ZIP" ]; then
+              echo "Android source project and fallback ZIP not found"
+              exit 1
+            fi
+            unzip -q "$ZIP" -d extracted
+            PROJECT=$(find extracted -name settings.gradle -printf '%h\\n' | head -n 1)
           fi
-          mkdir extracted
-          unzip -q "$ZIP" -d extracted
-          PROJECT=$(find extracted -name settings.gradle -printf '%h\n' | head -n 1)
-          if [ -z "$PROJECT" ]; then
+          if [ -z "$PROJECT" ] || [ ! -f "$PROJECT/settings.gradle" ]; then
             echo "settings.gradle not found"
             exit 1
           fi
@@ -44,21 +49,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
-      - name: Fix Java and Kotlin JVM targets
-        run: |
-          cat >> "$PROJECT_DIR/app/build.gradle" <<'EOF'
-          
-          android {
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = '17'
-              }
-          }
-          EOF
 
       - name: Build APK
         run: |
