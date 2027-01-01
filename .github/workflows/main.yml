@@ -65,9 +65,23 @@ jobs:
           cd "$PROJECT_DIR"
           gradle assembleDebug
 
+      - name: Verify APK signature and calculate checksum
+        run: |
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "apksigner not found in Android SDK build-tools"
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          sha256sum "$APK" | tee "$PROJECT_DIR/app-debug.apk.sha256"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SwipeAssistant-APK
-          path: extracted/**/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            extracted/**/app/build/outputs/apk/debug/app-debug.apk
+            extracted/**/app-debug.apk.sha256
           if-no-files-found: error
