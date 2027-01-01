@@ -22,8 +22,8 @@ class SwipeAccessibilityService : AccessibilityService() {
         private const val TAG = "SwipeAssistant"
         private const val TINDER_PACKAGE = "com.tinder"
         private const val INTERNAL_PERMISSION = "com.example.swipeassistant.permission.INTERNAL_BROADCAST"
-        private const val DEFAULT_INTERVAL_MS = 6000L
-        private const val MIN_INTERVAL_MS = 2000L
+        private const val DEFAULT_INTERVAL_MS = 500L
+        private const val MIN_INTERVAL_MS = 350L
         private const val MAX_INTERVAL_MS = 30000L
         private const val PREFS = "swipe_assistant"
         private const val KEY_HISTORY = "swipe_history"
@@ -67,7 +67,7 @@ class SwipeAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         swipeIntervalMs = getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getInt("interval_seconds", 6).toLong() * 1000L
+            .getInt("interval_ms", 500).toLong()
         val filter = IntentFilter().apply {
             addAction(ACTION_START_AUTO)
             addAction(ACTION_STOP_AUTO)
@@ -124,7 +124,7 @@ class SwipeAccessibilityService : AccessibilityService() {
             lineTo(width * 0.94f, height * 0.50f)
         }
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, 420L))
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 220L))
             .build()
 
         gestureInProgress = true
