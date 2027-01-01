@@ -124,6 +124,9 @@ class SwipeAccessibilityService : AccessibilityService() {
             moveTo(width * 0.42f, height * 0.50f)
             lineTo(width * 0.94f, height * 0.50f)
         }
+        // Capture the profile currently on screen BEFORE swiping; after the gesture
+        // completes Tinder may already have advanced to the next profile.
+        val profileBeforeSwipe = captureVisibleProfileDetails()
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 220L))
             .build()
@@ -132,7 +135,7 @@ class SwipeAccessibilityService : AccessibilityService() {
         val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
                 gestureInProgress = false
-                recordCompletedSwipe(captureVisibleProfileDetails())
+                recordCompletedSwipe(profileBeforeSwipe)
                 Log.d(TAG, "Right-swipe gesture completed")
             }
 
