@@ -150,7 +150,7 @@ class MainActivity : Activity() {
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            addView(list, ScrollView.LayoutParams(-1, -2))
+            addView(list, ViewGroup.LayoutParams(-1, -2))
         }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         addButton(root, "CLEAR HISTORY") {
