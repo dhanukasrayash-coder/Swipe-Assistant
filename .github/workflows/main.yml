@@ -1,4 +1,5 @@
 name: Build Swipe Assistant APK
+# Trigger release build after signing secrets setup
 
 on:
   workflow_dispatch:
