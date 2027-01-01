@@ -45,6 +45,21 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Fix Java and Kotlin JVM targets
+        run: |
+          cat >> "$PROJECT_DIR/app/build.gradle" <<'EOF'
+          
+          android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+          EOF
+
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
