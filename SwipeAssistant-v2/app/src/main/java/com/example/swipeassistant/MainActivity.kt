@@ -8,8 +8,10 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.text.SimpleDateFormat
@@ -88,7 +90,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = 8 })
         layout.addView(controls)
         layout.addView(TextView(this).apply {
-            text = "Choose between 2 and 30 seconds. A longer interval means slower swiping."
+            text = "Set the delay from 2 to 30 seconds. The setting is saved and applies while auto-swipe is running."
             textSize = 12f
             gravity = Gravity.CENTER
             setPadding(0, 8, 0, 10)
@@ -104,45 +106,60 @@ class MainActivity : Activity() {
     }
 
     private fun showHistory() {
-        val layout = baseLayout()
-        layout.addView(TextView(this).apply {
+        val root = baseLayout()
+        root.addView(TextView(this).apply {
             text = "Swipe History"
             textSize = 26f
             gravity = Gravity.CENTER
         })
-        val entries = prefs.getString(KEY_HISTORY, "")!!.lines().filter { it.isNotBlank() }.reversed()
-        layout.addView(TextView(this).apply {
-            text = "Total swipe gestures sent: ${entries.size}"
+        val entries = (prefs.getString(KEY_HISTORY, "") ?: "")
+            .lines().mapNotNull { it.trim().toLongOrNull() }.reversed()
+        root.addView(TextView(this).apply {
+            text = "Total completed swipes: ${entries.size}"
             textSize = 17f
             gravity = Gravity.CENTER
-            setPadding(0, 18, 0, 18)
+            setPadding(0, 12, 0, 12)
         })
+
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(4, 4, 4, 4)
+        }
         if (entries.isEmpty()) {
-            layout.addView(TextView(this).apply {
-                text = "No swipes recorded yet."
+            list.addView(TextView(this).apply {
+                text = "No completed swipes recorded yet."
                 textSize = 15f
                 gravity = Gravity.CENTER
+                setPadding(0, 24, 0, 24)
             })
         } else {
-            entries.take(500).forEachIndexed { index, entry ->
-                val timestamp = entry.toLongOrNull()
-                val display = timestamp?.let {
-                    SimpleDateFormat("dd MMM yyyy, hh:mm:ss a", Locale.getDefault()).format(Date(it))
-                } ?: entry
-                layout.addView(TextView(this).apply {
-                    text = "${entries.size - index}.  $display  •  Right swipe sent"
+            entries.forEachIndexed { index, timestamp ->
+                list.addView(TextView(this).apply {
+                    text = "${entries.size - index}.  " +
+                        SimpleDateFormat("dd MMM yyyy, hh:mm:ss a", Locale.getDefault()).format(Date(timestamp)) +
+                        "  •  Right swipe completed"
                     textSize = 14f
-                    setPadding(8, 10, 8, 10)
+                    setPadding(8, 11, 8, 11)
                 })
+                if (index != entries.lastIndex) {
+                    list.addView(android.view.View(this).apply {
+                        setBackgroundColor(0xFFE0E0E0.toInt())
+                    }, LinearLayout.LayoutParams(-1, 1))
+                }
             }
         }
-        addButton(layout, "CLEAR HISTORY") {
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(list, ScrollView.LayoutParams(-1, -2))
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        addButton(root, "CLEAR HISTORY") {
             prefs.edit().remove(KEY_HISTORY).apply()
             Toast.makeText(this, "Swipe history cleared.", Toast.LENGTH_SHORT).show()
             showHistory()
         }
-        addButton(layout, "BACK") { showHome() }
-        setContentView(layout)
+        addButton(root, "BACK") { showHome() }
+        setContentView(root)
     }
 
     private fun startAutomaticSwiping() {
