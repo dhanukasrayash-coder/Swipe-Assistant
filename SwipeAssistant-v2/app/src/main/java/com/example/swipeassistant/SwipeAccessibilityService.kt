@@ -10,7 +10,7 @@ import android.graphics.Path
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityEvent
 
 class SwipeAccessibilityService : AccessibilityService() {
     companion object {
