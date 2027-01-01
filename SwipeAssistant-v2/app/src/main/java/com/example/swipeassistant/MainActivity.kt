@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
@@ -73,7 +75,11 @@ class MainActivity : Activity() {
                 .setPackage(packageName)
         )
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(launchIntent)
+        // Give the accessibility service time to receive the private one-shot request
+        // before Tinder's foreground window event arrives.
+        Handler(Looper.getMainLooper()).postDelayed({
+            startActivity(launchIntent)
+        }, 300)
         Toast.makeText(this, "One swipe requested. Tinder will open first.", Toast.LENGTH_SHORT).show()
     }
 
