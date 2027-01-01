@@ -77,6 +77,22 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           sha256sum "$APK" | tee "$PROJECT_DIR/app-debug.apk.sha256"
 
+      - name: Inspect final APK manifest
+        run: |
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          AAPT="$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          if [ -z "$AAPT" ] || [ ! -x "$AAPT" ]; then
+            echo "aapt not found in Android SDK build-tools"
+            exit 1
+          fi
+          echo "=== FINAL APK PACKAGE / SDK INFO ==="
+          "$AAPT" dump badging "$APK"
+          echo "=== FINAL APK DECLARED PERMISSIONS ==="
+          "$AAPT" dump permissions "$APK"
+          echo "=== FINAL APK MANIFEST SUMMARY ==="
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml | grep -E 'E: (manifest|uses-permission|application|activity|service)|A: android:(name|exported|permission|allowBackup|debuggable)' || true
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
