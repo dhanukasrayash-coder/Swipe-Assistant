@@ -44,7 +44,11 @@ jobs:
             exit 0
           fi
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release-keystore.jks"
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH" 2>/dev/null || [ ! -s "$ANDROID_KEYSTORE_PATH" ]; then
+            echo "ANDROID_KEYSTORE_BASE64 is not valid base64 keystore data. Skipping signed release; building development APK only."
+            rm -f "$ANDROID_KEYSTORE_PATH"
+            exit 0
+          fi
           cd "$PROJECT_DIR"
           gradle assembleRelease
           APK="app/build/outputs/apk/release/app-release.apk"
