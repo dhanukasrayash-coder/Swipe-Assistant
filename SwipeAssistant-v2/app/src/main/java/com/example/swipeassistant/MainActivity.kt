@@ -20,11 +20,11 @@ import java.util.Locale
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
-    private var intervalSeconds = 6
+    private var intervalMs = 500
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intervalSeconds = prefs.getInt(KEY_INTERVAL, 6).coerceIn(2, 30)
+        intervalMs = prefs.getInt(KEY_INTERVAL_MS, prefs.getInt(KEY_INTERVAL_SECONDS, 6) * 1000).coerceIn(350, 30000)
         showHome()
     }
 
@@ -65,7 +65,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 22, 0, 4)
         }
-        fun refreshInterval() { intervalLabel.text = "Swipe interval: $intervalSeconds seconds" }
+        fun refreshInterval() { intervalLabel.text = "Swipe interval: $intervalMs ms (${String.format(Locale.US, "%.2f", 1000.0 / intervalMs)} swipes/sec max)" }
         refreshInterval()
         layout.addView(intervalLabel)
         val controls = LinearLayout(this).apply {
@@ -73,24 +73,24 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         controls.addView(Button(this).apply {
-            text = "−  Decrease"
+            text = "−  50 ms"
             setOnClickListener {
-                intervalSeconds = (intervalSeconds - 1).coerceAtLeast(2)
+                intervalMs = (intervalMs - 50).coerceAtLeast(350)
                 saveInterval()
                 refreshInterval()
             }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         controls.addView(Button(this).apply {
-            text = "+  Increase"
+            text = "+  50 ms"
             setOnClickListener {
-                intervalSeconds = (intervalSeconds + 1).coerceAtMost(30)
+                intervalMs = (intervalMs + 50).coerceAtMost(30000)
                 saveInterval()
                 refreshInterval()
             }
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = 8 })
         layout.addView(controls)
         layout.addView(TextView(this).apply {
-            text = "Set the delay from 2 to 30 seconds. The setting is saved and applies while auto-swipe is running."
+            text = "Set 350 ms to 30 seconds. 500 ms targets about 2 swipes/sec; 350 ms targets about 2.8/sec. Tinder may process profiles more slowly."
             textSize = 12f
             gravity = Gravity.CENTER
             setPadding(0, 8, 0, 10)
@@ -100,9 +100,9 @@ class MainActivity : Activity() {
     }
 
     private fun saveInterval() {
-        prefs.edit().putInt(KEY_INTERVAL, intervalSeconds).apply()
+        prefs.edit().putInt(KEY_INTERVAL_MS, intervalMs).apply()
         sendBroadcast(Intent(SwipeAccessibilityService.ACTION_UPDATE_INTERVAL)
-            .setPackage(packageName).putExtra(SwipeAccessibilityService.EXTRA_INTERVAL, intervalSeconds * 1000L))
+            .setPackage(packageName).putExtra(SwipeAccessibilityService.EXTRA_INTERVAL, intervalMs.toLong()))
     }
 
     private fun showHistory() {
@@ -173,7 +173,7 @@ class MainActivity : Activity() {
             return
         }
         sendBroadcast(Intent(SwipeAccessibilityService.ACTION_START_AUTO).setPackage(packageName)
-            .putExtra(SwipeAccessibilityService.EXTRA_INTERVAL, intervalSeconds * 1000L))
+            .putExtra(SwipeAccessibilityService.EXTRA_INTERVAL, intervalMs.toLong()))
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         Handler(Looper.getMainLooper()).postDelayed({ startActivity(launchIntent) }, 300)
         Toast.makeText(this, "Automatic swiping started.", Toast.LENGTH_LONG).show()
@@ -195,7 +195,8 @@ class MainActivity : Activity() {
     companion object {
         private const val TINDER_PACKAGE = "com.tinder"
         private const val PREFS = "swipe_assistant"
-        private const val KEY_INTERVAL = "interval_seconds"
+        private const val KEY_INTERVAL_MS = "interval_ms"
+        private const val KEY_INTERVAL_SECONDS = "interval_seconds"
         private const val KEY_HISTORY = "swipe_history"
     }
 }
