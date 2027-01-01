@@ -113,7 +113,11 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         })
         val entries = (prefs.getString(KEY_HISTORY, "") ?: "")
-            .lines().mapNotNull { it.trim().toLongOrNull() }.reversed()
+            .lines().mapNotNull { line ->
+                val parts = line.split("|", limit = 3)
+                val timestamp = parts.firstOrNull()?.trim()?.toLongOrNull() ?: return@mapNotNull null
+                Triple(timestamp, parts.getOrNull(1).orEmpty(), parts.getOrNull(2).orEmpty())
+            }.reversed()
         root.addView(TextView(this).apply {
             text = "Total completed swipes: ${entries.size}"
             textSize = 17f
@@ -137,7 +141,9 @@ class MainActivity : Activity() {
                 list.addView(TextView(this).apply {
                     text = "${entries.size - index}.  " +
                         SimpleDateFormat("dd MMM yyyy, hh:mm:ss a", Locale.getDefault()).format(Date(timestamp)) +
-                        "  •  Right swipe completed"
+                        "\\nName: " + (entries[index].second.ifBlank { "Not available from Tinder accessibility data" }) +
+                        "\\nLocation: " + (entries[index].third.ifBlank { "Not available from Tinder accessibility data" }) +
+                        "\\nRight-swipe gesture completed"
                     textSize = 14f
                     setPadding(8, 11, 8, 11)
                 })
