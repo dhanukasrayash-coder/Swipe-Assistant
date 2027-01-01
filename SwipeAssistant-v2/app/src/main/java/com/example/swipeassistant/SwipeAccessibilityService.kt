@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 
 class SwipeAccessibilityService : AccessibilityService() {
     companion object {
@@ -131,7 +132,7 @@ class SwipeAccessibilityService : AccessibilityService() {
         val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
                 gestureInProgress = false
-                recordCompletedSwipe()
+                recordCompletedSwipe(captureVisibleProfileDetails())
                 Log.d(TAG, "Right-swipe gesture completed")
             }
 
@@ -147,14 +148,42 @@ class SwipeAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun recordCompletedSwipe() {
+    private fun captureVisibleProfileDetails(): Pair<String, String> {
+        val texts = mutableListOf<String>()
+        fun walk(node: AccessibilityNodeInfo?) {
+            if (node == null) return
+            val value = (node.text?.toString() ?: node.contentDescription?.toString())
+                ?.trim()?.replace(Regex("\\s+"), " ")
+            if (!value.isNullOrBlank() && value.length <= 100 && value !in texts) texts.add(value)
+            for (i in 0 until node.childCount) walk(node.getChild(i))
+        }
+        try { walk(rootInActiveWindow) } catch (e: Exception) {
+            Log.w(TAG, "Could not read visible Tinder profile text", e)
+        }
+        val filtered = texts.filterNot {
+            it.equals("like", true) || it.equals("nope", true) ||
+            it.equals("super like", true) || it.equals("boost", true) ||
+            it.equals("rewind", true) || it.equals("share", true) ||
+            it.equals("report", true) || it.equals("block", true)
+        }
+        // Tinder may not expose profile fields through its accessibility tree.
+        // Keep uncertain fields blank rather than mislabel unrelated UI text.
+        val name = filtered.firstOrNull { it.matches(Regex("^[\\p{L}][\\p{L} .'-]{1,39}(,?\\s*\\d{2})?$")) } ?: ""
+        val location = filtered.firstOrNull {
+            it != name && (it.contains("km", true) || it.contains("miles", true) ||
+                it.contains("away", true) || it.contains(" • "))
+        } ?: ""
+        return Pair(name, location)
+    }
+
+    private fun recordCompletedSwipe(profile: Pair<String, String>) {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val old = prefs.getString(KEY_HISTORY, "") ?: ""
+        val safeName = profile.first.replace("|", " ").replace("\\n", " ")
+        val safeLocation = profile.second.replace("|", " ").replace("\\n", " ")
+        val entry = "${System.currentTimeMillis()}|$safeName|$safeLocation"
         val lines = old.lines().filter { it.isNotBlank() }
-        prefs.edit().putString(
-            KEY_HISTORY,
-            (lines + System.currentTimeMillis().toString()).joinToString("\n")
-        ).apply()
+        prefs.edit().putString(KEY_HISTORY, (lines + entry).joinToString("\\n")).apply()
     }
 
     override fun onInterrupt() {
